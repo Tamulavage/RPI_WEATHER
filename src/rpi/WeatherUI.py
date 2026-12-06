@@ -27,6 +27,7 @@ from PyQt5.QtWidgets import (
 
 import Constant
 import Secrets as Secrets
+from LocationDto import LocationDto
 from WeatherDto import WeatherDto
 from WeatherWidget import WeatherWidget
 
@@ -63,7 +64,7 @@ class WeatherUI(QWidget):
         super().__init__()
         configure_logging()
         self.main_period = "1"
-        self.location_code = Secrets.LOCATION_WIL
+        self.current_location: LocationDto = Secrets.location[0]
         self.period_dtos = [WeatherDto(str(index)) for index in range(1, 8)]
         self.period_widgets = []
         
@@ -93,9 +94,10 @@ class WeatherUI(QWidget):
         self.btn_toggle_size.setMaximumHeight(40)
         
         self.location_combo = QComboBox(self)
-        self.location_combo.addItems(["Wilmington DE", "Ocean View DE"])
+        for location_dto in Secrets.location:
+            self.location_combo.addItem(location_dto.display_text, location_dto)
         self.location_combo.setCurrentIndex(0)
-        self.location_combo.currentTextChanged.connect(self.on_location_changed)
+        self.location_combo.currentIndexChanged.connect(self.on_location_changed)
         self.location_combo.setMaximumHeight(40)
         self.location_combo.setFont(Constant.NORMAL_FONT)
 
@@ -217,7 +219,7 @@ class WeatherUI(QWidget):
 
     def on_location_changed(self, selection):
         self.main_period_desc.setText("Main :")
-        self.location_code = Secrets.LOCATION_OV if selection == "Ocean View DE" else Secrets.LOCATION_WIL
+        self.current_location = self.location_combo.itemData(selection)
         self.main_period = "1"
         self.refresh()
 
@@ -253,8 +255,8 @@ class WeatherUI(QWidget):
             self.main_period_desc.setText("Error fetching data")
             
     def update_current_conditions(self):
-        response_hourly = requests.get(get_weather_url_hourly(self.location_code), headers=HEADERS, timeout=Constant.REQUEST_TIMEOUT_SECONDS)
-        response_daily = requests.get(get_weather_url_forecast(self.location_code), headers=HEADERS, timeout=Constant.REQUEST_TIMEOUT_SECONDS)
+        response_hourly = requests.get(get_weather_url_hourly(self.current_location.location_grid), headers=HEADERS, timeout=Constant.REQUEST_TIMEOUT_SECONDS)
+        response_daily = requests.get(get_weather_url_forecast(self.current_location.location_grid), headers=HEADERS, timeout=Constant.REQUEST_TIMEOUT_SECONDS)
         if response_hourly.status_code != 200 or response_daily.status_code != 200:
             if Constant.LOGGING_ON:    
                 if Constant.FILE_LOGGING_ON:
@@ -302,7 +304,7 @@ class WeatherUI(QWidget):
     
     def _fetch_forecast(self):
         """Fetch forecast data from appropriate URL."""
-        forecast_url = get_weather_url_forecast(self.location_code) if self.time_frame == Constant.DAILY else get_weather_url_hourly(self.location_code)
+        forecast_url = get_weather_url_forecast(self.current_location.location_grid) if self.time_frame == Constant.DAILY else get_weather_url_hourly(self.current_location.location_grid)
         response = requests.get(forecast_url, headers=HEADERS, timeout=Constant.REQUEST_TIMEOUT_SECONDS)
         if response.status_code != 200:
             if Constant.LOGGING_ON:       

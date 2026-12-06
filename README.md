@@ -1,146 +1,212 @@
-# Weather Dashboard
+# RPI Weather Dashboard
 
-A PyQt5-based weather display application that combines NOAA weather forecast data with local sensor readings from a Raspberry Pi Pico W microcontroller.
+A Raspberry Pi weather dashboard built with PyQt5. It combines forecasts from the
+[National Weather Service API](https://www.weather.gov/documentation/services-web-api)
+with indoor temperature, humidity, and air-quality readings from a Raspberry Pi
+Pico W.
 
-Display tested on a 7 inch touchscreen with a Raspberry Pi 3b+
+The dashboard is intended for a 7-inch touchscreen and was tested on a Raspberry
+Pi 3B+.
 
 ## Features
 
-### Desktop Application
-- **Full-screen weather display** using PyQt5
-- **Multi-period forecasts** featuring 9 forecast periods with detailed weather information
-- **Dual view modes**: Switch between hourly and daily forecasts
-- **Live temperature display** from local sensors
-- **Auto-refresh**: Updates weather data every 30 minutes
-- **Clean, responsive UI** with weather-specific styling
-
-### Raspberry Pi Pico W Integration
-- **Temperature & Humidity monitoring** (DHT-series sensors)
-- **Air quality detection** (MQ135 gas sensor)
-- **WiFi connectivity** for real-time data streaming
-- **HTTP API endpoints** for data access
-- **Asynchronous operation** using MicroPython asyncio
+- Full-screen PyQt5 weather display
+- Multiple NOAA/NWS locations
+- Hourly and daily forecast modes
+- Current temperature, forecast icon, and detailed forecast text
+- High and low temperatures for daily forecasts
+- Local sensor readings for:
+  - Temperature
+  - Humidity
+  - CO2 estimate
+- Automatic weather refresh every 30 minutes
+- Manual refresh and location selection
+- Full-screen/minimized display controls
+- Optional file logging
 
 ## Project Structure
 
+```text
 weather/
 ├── README.md
-├── Secrets.py
+├── agent.md
+├── log.txt
 ├── src/
 │   ├── pico_w/
-│   │   ├── Constant.py
+│   │   ├── Main.py
+│   │   ├── Wifi.py
+│   │   ├── Temp.py
 │   │   ├── Gas.py
-│   │   ├── main.py
-│   │   ├── Secrets.py
-│   │   └── Temp.py
+│   │   └── Constant.py
 │   └── rpi/
-│       ├── Constant.py
-│       ├── Secrets.py
-│       ├── WeatherDto.py
 │       ├── WeatherUI.py
-│       └── WeatherWidget.py
+│       ├── WeatherWidget.py
+│       ├── WeatherDto.py
+│       ├── LocationDto.py
+│       ├── Constant.py
+│       └── Secrets.py
 └── test/
     ├── pico_w/
     │   └── test_pico_data.py
     └── rpi/
-        ├── __init__.py
         ├── test_weatherDTO.py
-        └── test_weatherUI.py
+        ├── test_weatherUI.py
+        └── __init__.py
+```
 
 ## Requirements
 
-### Desktop Application
-- Python 3.9+ recommended
+### Raspberry Pi application
+
+- Python 3.9 or newer
 - PyQt5
-- requests
-- Internet connection for NOAA weather API
+- `requests`
+- Internet access
+- A Pico W running the sensor server (optional)
 
-### Raspberry Pi Pico W
-- MicroPython firmware (latest version)
-- DHT temperature/humidity sensor
-- MQ135 air quality sensor
-- WiFi network access
+### Pico W sensor server
 
-## Installation
+- Raspberry Pi Pico W
+- MicroPython
+- DHT11 temperature and humidity sensor
+- MQ135 gas sensor
+- Microdot
+- Wi-Fi network access
 
-### Desktop Setup
+The Pico W sensor pins are configured in [Main.py](src/pico_w/Main.py):
 
-1. Install dependencies :
+- DHT11: GPIO 16
+- MQ135: ADC-capable GPIO 27
+
+## Raspberry Pi Setup
+
+Install the Python dependencies:
+
 ```bash
-pip install --upgrade PyQt5 PyQt5-sip
-pip install PyQt5 requests
+python -m pip install --upgrade pip
+python -m pip install PyQt5 requests pytest
 ```
 
-2. Configure `Secrets.py` with your NOAA location code and API headers:
+Create or update [Secrets.py](src/rpi/Secrets.py) in `src/rpi`:
+
 ```python
-LOCATION_WIL = "YOUR_NOAA_GRID_POINT"  # e.g., "IND/51,49"
-LOCATION_OV =  "YOUR_NOAA_GRID_POINT"  # e.g., "IND/51,49"
-HEADERS = {"User-Agent": "YOUR_APP_NAME"}
-PICO_IP = "YOUR_PICO_W_IP_ADDRESS"
+from LocationDto import LocationDto
+
+SSID = "ADD LATER"
+WIFI_PASSWORD = "your_wifi_password"
+API_KEY = "your_api_key"
+HEADERS = {"User-Agent":"RPI4",
+    "Cache-Control": "no-cache",
+    "Connection": "keep-alive",
+    "Pragma": "no-cache"}
+location = [
+    LocationDto("Wilmington DE", "PHI/39,67"),
+]
+PICO_IP="111.222.1.101"
 ```
 
-3. Run the application:
+`location_grid` must be an NWS grid-point path in `office/X,Y` format. This is
+also known as the gridpoint from the NWS forecast API, not a latitude/longitude
+coordinate.
+
+Start the dashboard from the repository root:
+
 ```bash
-python src/WeatherUI.py
+python src/rpi/WeatherUI.py
 ```
 
-### Pico W Setup
+The app opens full screen automatically. Use **Min** to leave full-screen mode,
+**Quit** to close the app, or select an hourly/daily forecast using the time-frame
+button.
 
-1. Upload MicroPython to Pico W
+## Pico W Setup
 
-2. Upload files to the Pico W:
-   - `main.py`
-   - `Temp.py`
-   - `Gas.py`
-   - `Constant.py`
-   - `Secrets.py`
+1. Install MicroPython on the Pico W.
+2. Copy `Main.py`, `Wifi.py`, `Temp.py`, `Gas.py`, and `Constant.py` to the Pico.
+3. Create `Secrets.py` on the Pico with your Wi-Fi credentials:
 
-3. Configure `Secrets.py` with WiFi credentials:
 ```python
 SSID = "YOUR_WIFI_SSID"
 WIFI_PASSWORD = "YOUR_WIFI_PASSWORD"
 ```
 
-4. Reset the Pico W to start the server
+4. Install the Microdot package on the Pico.
+5. Reset or start the board. It listens on port 80 and prints its assigned IP
+   address when Wi-Fi logging is enabled.
 
-## Usage
+Set `PICO_IP` in the Raspberry Pi [Secrets.py](src/rpi/Secrets.py) to this address.
+The local sensor request uses `http://<PICO_IP>:80/data`.
 
-1. **Start the desktop application** - it will connect to the NOAA weather API
-2. **Access Pico W sensors** - the application fetches local sensor data from the configured IP
-3. **Toggle views** - switch between hourly and daily forecasts
-4. **Click on forecast cards** - select different time periods
-5. **Quit** - use the Quit button to exit the full-screen display
+> The Pico and Raspberry Pi must be able to reach each other over the same
+> network.
 
-## API Endpoints (Pico W)
-- `/temp` - Returns current temperature and humidity
-- `/data` - Returns complete sensor data including air quality
-- `/gas` - IN PROGRESS # TODO: determine specifc PPM per input
-- `/warm` - Boolean: is the sensor is warmed up
-          - MQ sensors can take 24 hours for burn in phase
-          - 1 to 2 min after initial burn in phase
-          - customizible with defualt set to 60 seconds
+## Pico W API
+
+| Endpoint | Response |
+| --- | --- |
+| `/temp` | Temperature in Fahrenheit and relative humidity |
+| `/data` | Temperature, humidity, CO2 estimate, and smoke estimate |
+| `/gas` | CO2 estimate only |
+| `/warm` | Whether the MQ135 warm-up period has completed |
+
+Example response:
+
+```json
+{
+  "Temp": 72.5,
+  "Humidity": 45,
+  "co2_ppm": 420.25,
+  "smoke_ppm": 18.75
+}
+```
+
+The MQ135 sensor reports estimated values from the constants and calibration
+settings in [Constant.py](src/pico_w/Constant.py) and [Gas.py](src/pico_w/Gas.py).
+The default warm-up period is 60 seconds.
 
 ## Configuration
 
-Edit `Secrets.py` in both directories:
-- **Desktop**: NOAA location, API headers, Pico IP address
-- **Pico W**: WiFi credentials
+Desktop UI settings are in [Constant.py](src/rpi/Constant.py):
 
-Edit `Constant.py` for UI preferences:
-- Font sizes and colors
-- Temperature display units
-- Local sensor toggle
+- Weather refresh timeout and forecast units
+- Hourly/daily labels
+- Font sizes
+- UI colors
+- `LOCAL_SENSOR_ON`
+- Console and file logging
+- `LOG_FILE_PATH`
 
-## Notes
+Set `LOCAL_SENSOR_ON = False` to hide and disable the Pico W sensor panel.
+Set `FILE_LOGGING_ON = True` to write refresh and sensor errors to `log.txt`,
+or change `LOG_FILE_PATH` to another location.
 
-- The application runs in full-screen mode and includes a Quit button for normal exit
-- Weather data refreshes automatically every 30 minutes
-- Pico W server must be running and on the same network as the desktop
-- Ensure NOAA location code is correct for accurate forecast data
+## Testing
 
-## Future Improvements
+Run the test suite from the repository root:
 
-- [ ] Advanced weather alerts and notifications
-- [ ] Multi-location support
-- [ ] Increased Air quality sensor data
-- [ ] GUI 
+```bash
+python -m pytest
+```
+
+Run a specific component:
+
+```bash
+python -m pytest test/rpi/test_weatherUI.py
+python -m pytest test/pico_w/test_pico_data.py
+```
+
+The Pico W tests use fake `machine` and `dht` modules so the MicroPython code can
+be tested on a regular Python environment.
+
+## Troubleshooting
+
+- **Weather data does not load:** Verify the NWS grid location and internet
+  connection. `HEADERS["User-Agent"]` should identify the application.
+- **Pico sensor shows unavailable:** Confirm `PICO_IP`, port 80 access, and that
+  the Pico server is running.
+- **Wi-Fi connection fails:** Check `SSID` and `WIFI_PASSWORD` in the Pico
+  `Secrets.py`.
+- **MQ135 values are inaccurate:** Allow the sensor to warm up and calibrate
+  `RZERO_CALIBRATED` for the local environment.
+- **PyQt5 import or startup errors:** Verify that the selected Python
+  interpreter has PyQt5 installed.

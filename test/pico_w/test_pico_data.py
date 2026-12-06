@@ -2,6 +2,7 @@
 import sys
 import types
 import importlib
+import collections
 import pytest
 
 def _make_fake_machine_module():
@@ -94,6 +95,16 @@ def test_get_temp_f_various_values(monkeypatch, celsius, expected_f):
     assert t.get_temp_f() == pytest.approx(expected_f)
 
 
+def test_get_humidity_and_get_data_return_dht_values(monkeypatch):
+    TempClass, FakeDHT11 = _import_temp_with_fakes(monkeypatch, temp_c=21, humidity=47)
+    t = TempClass(16)
+
+    assert t.get_humidity() == 47
+    assert t.get_data() == (47, 21)
+    assert FakeDHT11.last_instance is not None
+    assert FakeDHT11.last_instance.measure_count >= 1
+
+
 def test_wifi_wait_raises_when_connection_times_out(monkeypatch):
     import pathlib
     src_path = pathlib.Path(__file__).resolve().parents[2] / "src"
@@ -126,3 +137,59 @@ def test_wifi_wait_raises_when_connection_times_out(monkeypatch):
         wifi_module.wait_for_connection(wlan, timeout_seconds=0.25)
 
     assert elapsed["milliseconds"] == 300
+
+
+def test_wifi_wait_returns_when_connection_is_immediately_ready(monkeypatch):
+    import pathlib
+    src_path = pathlib.Path(__file__).resolve().parents[2] / "src"
+    monkeypatch.syspath_prepend(str(src_path))
+    wifi_module = importlib.import_module("pico_w.Wifi")
+    monkeypatch.setattr(wifi_module.time, "ticks_ms", lambda: 0, raising=False)
+    monkeypatch.setattr(wifi_module.time, "ticks_diff", lambda current, start: current - start, raising=False)
+    monkeypatch.setattr(wifi_module.time, "sleep_ms", lambda milliseconds: None, raising=False)
+
+    class ConnectedWlan:
+        def isconnected(self):
+            return True
+
+    assert wifi_module.wait_for_connection(ConnectedWlan(), timeout_seconds=1) is None
+
+
+def test_gas_voltage_resistance_and_ppm_calculations(monkeypatch):
+    import pathlib
+    src_path = pathlib.Path(__file__).resolve().parents[2] / "src"
+    monkeypatch.syspath_prepend(str(src_path))
+
+    fake_machine = types.ModuleType("machine")
+    class Pin:
+        def __init__(self, pin):
+            self.pin = pin
+    class ADC:
+        def __init__(self, pin):
+            self.pin = pin
+        def read_u16(self):
+            return 32768
+    fake_machine.Pin = Pin
+    fake_machine.ADC = ADC
+    monkeypatch.setitem(sys.modules, "machine", fake_machine)
+
+    fake_thread = types.ModuleType("_thread")
+    fake_thread.start_new_thread = lambda callback, args: None
+    monkeypatch.setitem(sys.modules, "_thread", fake_thread)
+
+    for key in ["pico_w.Gas", "pico_w"]:
+        if key in sys.modules:
+            monkeypatch.delitem(sys.modules, key)
+
+    gas_module = importlib.import_module("pico_w.Gas")
+    gas = gas_module.Gas(27)
+    gas_class = collections.namedtuple("gas", ["para", "parb"])
+    sensor_gas = gas_class(116.60, -2.769)
+
+    voltage = gas.get_voltage(32768)
+    resistance = gas.get_rs_resistance(1.25)
+    ppm = gas.get_ppm(resistance, sensor_gas)
+
+    assert voltage == pytest.approx(2.5, abs=0.001)
+    assert resistance == pytest.approx(16.4)
+    assert ppm > 0
