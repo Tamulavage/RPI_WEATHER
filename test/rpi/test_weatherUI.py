@@ -8,6 +8,8 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 import Constant
+from LocationDto import LocationDto
+import Secrets
 from WeatherUI import LOGGER, configure_logging, WeatherUI
 
 class DummyLabel:
@@ -20,6 +22,14 @@ class DummyLabel:
 
     def setStyleSheet(self, value):
         self.style = value
+
+
+class DummyCombo:
+    def __init__(self, items):
+        self.items = items
+
+    def itemData(self, index):
+        return self.items[index]
 
 
 class DummyResponse:
@@ -63,6 +73,7 @@ def test_configure_logging_writes_to_configured_file(tmp_path, monkeypatch):
     log_path = tmp_path / "weather.log"
     monkeypatch.setattr(Constant, "LOG_FILE_PATH", str(log_path))
     monkeypatch.setattr(Constant, "LOGGING_ON", True)
+    monkeypatch.setattr(Constant, "FILE_LOGGING_ON", True)
 
     configure_logging()
     LOGGER.error("test logging message")
@@ -113,6 +124,22 @@ def test_parse_response_single_field_returns_requested_period_value():
     assert ui.parse_response_single_field(response, period=3) == ""
 
 
+def test_location_changed_uses_selected_location_dto():
+    ui = make_ui_instance()
+    ui.location_combo = DummyCombo(Secrets.location)
+    ui.main_period_desc = DummyLabel()
+    ui.current_location = Secrets.location[0]
+    ui.main_period = "2"
+    ui.refresh = lambda: None
+
+    ui.on_location_changed(1)
+
+    assert ui.current_location is Secrets.location[1]
+    assert ui.current_location.location_grid == "PHI/51,69"
+    assert ui.main_period == "1"
+    assert ui.main_period_desc.text == "Main :"
+
+
 def test_weather_payload_missing_keys_returns_empty_values():
     ui = make_ui_instance()
 
@@ -122,7 +149,7 @@ def test_weather_payload_missing_keys_returns_empty_values():
 
 def test_weather_http_error_does_not_render_partial_response(monkeypatch):
     ui = make_ui_instance()
-    ui.location_code = "TEST"
+    ui.current_location = LocationDto("Test", "TEST")
     ui.main_period = "1"
     ui.current_temp_label = DummyLabel()
     ui.current_temp_label.setText("stale temperature")
