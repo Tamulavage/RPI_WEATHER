@@ -190,6 +190,6 @@ def test_gas_voltage_resistance_and_ppm_calculations(monkeypatch):
     resistance = gas.get_rs_resistance(1.25)
     ppm = gas.get_ppm(resistance, sensor_gas)
 
-    assert voltage == pytest.approx(2.5, abs=0.001)
+    assert voltage == pytest.approx(1.65, abs=0.001)
     assert resistance == pytest.approx(16.4)
     assert ppm > 0

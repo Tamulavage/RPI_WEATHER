@@ -6,7 +6,7 @@ import Secrets as Secrets
 import Temp
 import Gas
 from Wifi import wait_for_connection
-import rpi.Constant as Constant
+import Constant
 
 LOGGER_ON=True
 
@@ -49,19 +49,47 @@ async def get_data(request):
     temp_f = temp.get_temp_f()
     hum = temp.get_humidity()
     co2_ppm = mq135.read_sensor(gas=Constant.CO2)
+    alcohol_ppm = mq135.read_sensor(gas=Constant.ALCOHOL)
+    ammonia_ppm = mq135.read_sensor(gas=Constant.AMMONIA)
     smoke_ppm = mq135.read_sensor(gas=Constant.Smoke)
+    co_ppm = mq135.read_sensor(gas=Constant.CO)
     if(LOGGER_ON):
-        print(f"Temp: {temp_f} Humidity : {hum} co2_ppm: {co2_ppm} smoke_ppm: {smoke_ppm}")
-    return {'Temp': round(temp_f, 1) , 'Humidity':hum , 'co2_ppm': round(co2_ppm, 2), 'smoke_ppm': round(smoke_ppm, 2)}, 200
+        print(
+            f"Temp: {temp_f} Humidity : {hum} co2_ppm: {co2_ppm} "
+            f"alcohol_ppm: {alcohol_ppm} ammonia_ppm: {ammonia_ppm} "
+            f"smoke_ppm: {smoke_ppm} co_ppm: {co_ppm}"
+        )
+    return {
+        'Temp': round(temp_f, 1),
+        'Humidity': hum,
+        'co2_ppm': round(co2_ppm, 2),
+        'alcohol_ppm': round(alcohol_ppm, 2),
+        'ammonia_ppm': round(ammonia_ppm, 2),
+        'smoke_ppm': round(smoke_ppm, 2),
+        'co_ppm': round(co_ppm, 2),
+    }, 200
 
 @app.route('/gas')
 async def get_gas(request):
     if(LOGGER_ON):
         print(f"sensor data requested from {request.headers.get('User-Agent')} at {request.headers.get('request-start-time')}")
     co2_ppm = mq135.read_sensor(gas=Constant.CO2)
+    alcohol_ppm = mq135.read_sensor(gas=Constant.ALCOHOL)
+    ammonia_ppm = mq135.read_sensor(gas=Constant.AMMONIA)
+    smoke_ppm = mq135.read_sensor(gas=Constant.Smoke)
+    co_ppm = mq135.read_sensor(gas=Constant.CO)
     if(LOGGER_ON):
-        print(f"co2_ppm: {co2_ppm}")
-    return {'co2_ppm': round(co2_ppm, 2) }, 200
+        print(
+            f"co2_ppm: {co2_ppm} alcohol_ppm: {alcohol_ppm} "
+            f"ammonia_ppm: {ammonia_ppm} smoke_ppm: {smoke_ppm} co_ppm: {co_ppm}"
+        )
+    return {
+        'co2_ppm': round(co2_ppm, 2),
+        'alcohol_ppm': round(alcohol_ppm, 2),
+        'ammonia_ppm': round(ammonia_ppm, 2),
+        'smoke_ppm': round(smoke_ppm, 2),
+        'co_ppm': round(co_ppm, 2),
+    }, 200
 
 @app.route('/warm')
 async def get_warm_status(request):
