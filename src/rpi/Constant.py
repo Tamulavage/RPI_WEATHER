@@ -1,7 +1,7 @@
 from typing import Final
 from PyQt5.QtGui import  QFont
 
-REQUEST_TIMEOUT_SECONDS: Final[int] = 1
+REQUEST_TIMEOUT_SECONDS: Final[int] = .5
 
 HOURLY: Final[str] = "Hourly"
 DAILY: Final[str] = "Daily"
@@ -16,7 +16,7 @@ LIGHT_BLUE= "color: #00e5ff;"
 VIVID_RED= "color: #ff001a;"
 YELLOW= "color: #FFFF00;"
 
-LOCAL_SENSOR_ON = True
+LOCAL_SENSOR_ON = False
 
 LOGGING_ON = True
 LOG_FILE_PATH = "log.txt"

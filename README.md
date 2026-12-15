@@ -39,7 +39,7 @@ weather/
 │   │   ├── Gas.py
 │   │   └── Constant.py
 │   └── rpi/
-│       ├── WeatherUI.py
+│       ├── Main.py
 │       ├── WeatherWidget.py
 │       ├── WeatherDto.py
 │       ├── LocationDto.py
@@ -82,10 +82,6 @@ The Pico W sensor pins are configured in [Main.py](src/pico_w/Main.py):
 
 Install the Python dependencies:
 
-```bash
-python -m pip install --upgrade pip
-python -m pip install PyQt5 requests pytest
-```
 
 Create or update [Secrets.py](src/rpi/Secrets.py) in `src/rpi`:
 
@@ -112,7 +108,7 @@ coordinate.
 Start the dashboard from the repository root:
 
 ```bash
-python src/rpi/WeatherUI.py
+python src/rpi/Main.py
 ```
 
 The app opens full screen automatically. Use **Min** to leave full-screen mode,
