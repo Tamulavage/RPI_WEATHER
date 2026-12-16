@@ -55,10 +55,9 @@ async def get_data(request):
     co_ppm = mq135.read_sensor(gas=Constant.CO)
     if(LOGGER_ON):
         print(
-            f"Temp: {temp_f} Humidity : {hum} co2_ppm: {co2_ppm} "
-            f"alcohol_ppm: {alcohol_ppm} ammonia_ppm: {ammonia_ppm} "
-            f"smoke_ppm: {smoke_ppm} co_ppm: {co_ppm}"
-        )
+            f"Temp: {temp_f} Humidity : {hum} co2_ppm: {co2_ppm} "+
+            f"alcohol_ppm: {alcohol_ppm} ammonia_ppm: {ammonia_ppm} "+
+            f"smoke_ppm: {smoke_ppm} co_ppm: {co_ppm}")
     return {
         'Temp': round(temp_f, 1),
         'Humidity': hum,
@@ -80,7 +79,7 @@ async def get_gas(request):
     co_ppm = mq135.read_sensor(gas=Constant.CO)
     if(LOGGER_ON):
         print(
-            f"co2_ppm: {co2_ppm} alcohol_ppm: {alcohol_ppm} "
+            f"co2_ppm: {co2_ppm} alcohol_ppm: {alcohol_ppm} "+
             f"ammonia_ppm: {ammonia_ppm} smoke_ppm: {smoke_ppm} co_ppm: {co_ppm}"
         )
     return {
