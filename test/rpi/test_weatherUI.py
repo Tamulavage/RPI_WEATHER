@@ -10,7 +10,7 @@ if ROOT_DIR not in sys.path:
 import Constant
 from LocationDto import LocationDto
 import Secrets
-from WeatherUI import LOGGER, configure_logging, WeatherUI
+from Main import LOGGER, configure_logging, WeatherUI
 
 class DummyLabel:
     def __init__(self):
@@ -156,7 +156,7 @@ def test_weather_http_error_does_not_render_partial_response(monkeypatch):
     ui.main_forecast_label = DummyLabel()
     ui.main_forecast_label.setText("stale forecast")
     responses = iter((DummyResponse(status_code=503), DummyResponse()))
-    monkeypatch.setattr("WeatherUI.requests.get", lambda *args, **kwargs: next(responses))
+    monkeypatch.setattr("Main.requests.get", lambda *args, **kwargs: next(responses))
     monkeypatch.setattr(Constant, "LOGGING_ON", False)
 
     ui.update_current_conditions()
@@ -271,20 +271,53 @@ def test_determine_air_qty_sets_expected_label_text_for_levels():
     ui = make_ui_instance()
     ui.indoor_air_qlty = DummyLabel()
 
-    ui.determine_air_qty(900, "CO2", 850, 1800)
+    ui.determine_air_qty(1000, "CO2", 1000, 2000)
+    assert ui.indoor_air_qlty.text == "CO2 Normal"
+
+    ui.determine_air_qty(1001, "CO2", 1000, 2000)
     assert ui.indoor_air_qlty.text == "CO2 HIGH"
 
-    ui.determine_air_qty(1900, "CO2", 850, 1800)
+    ui.determine_air_qty(2000, "CO2", 1000, 2000)
+    assert ui.indoor_air_qlty.text == "CO2 HIGH"
+
+    ui.determine_air_qty(2001, "CO2", 1000, 2000)
     assert ui.indoor_air_qlty.text == "CO2 ELEVATED"
 
-    ui.determine_air_qty(800, "CO2", 850, 1800)
-    assert ui.indoor_air_qlty.text == "CO2 Normal"
+
+def test_determine_air_quality_combines_all_gases():
+    ui = make_ui_instance()
+    ui.indoor_air_qlty = DummyLabel()
+
+    ui.determine_air_quality(
+        {
+            "co2_ppm": 700,
+            "alcohol_ppm": 10,
+            "ammonia_ppm": 10,
+            "smoke_ppm": 20,
+            "co_ppm": 4,
+        }
+    )
+    assert ui.indoor_air_qlty.text == "Indoor Air Quality Normal"
+    assert ui.indoor_air_qlty.style == Constant.LIGHT_BLUE
+
+    ui.determine_air_quality(
+        {
+            "co2_ppm": 1001,
+            "alcohol_ppm": 201,
+            "smoke_ppm": 151,
+            "co_ppm": 36,
+        }
+    )
+    assert ui.indoor_air_qlty.text == (
+        "Alcohol ELEVATED, Smoke ELEVATED, CO ELEVATED, CO2 HIGH"
+    )
+    assert ui.indoor_air_qlty.style == Constant.VIVID_RED
 
 
 def test_local_sensor_uses_defaults_for_missing_and_invalid_fields(monkeypatch):
     ui = make_sensor_ui()
     monkeypatch.setattr(
-        "WeatherUI.requests.get",
+        "Main.requests.get",
         lambda *args, **kwargs: DummyResponse({"Temp": "72", "co2_ppm": float("nan")}),
     )
 
@@ -292,14 +325,14 @@ def test_local_sensor_uses_defaults_for_missing_and_invalid_fields(monkeypatch):
 
     assert ui.indoor_temp.text == "--°F"
     assert ui.indoor_humidity.text == "Humidity: -- %"
-    assert ui.indoor_air_qlty.text == "CO2 unavailable"
+    assert ui.indoor_air_qlty.text == "Gas data unavailable"
     assert ui.indoor_label_desc.text == "Indoors :"
 
 
 def test_local_sensor_converts_declared_celsius_before_rendering(monkeypatch):
     ui = make_sensor_ui()
     monkeypatch.setattr(
-        "WeatherUI.requests.get",
+        "Main.requests.get",
         lambda *args, **kwargs: DummyResponse(
             {"Temp": 20, "TempUnit": "C", "Humidity": 45, "co2_ppm": 700}
         ),
@@ -309,14 +342,14 @@ def test_local_sensor_converts_declared_celsius_before_rendering(monkeypatch):
 
     assert ui.indoor_temp.text == "68 °F"
     assert ui.indoor_humidity.text == "Humidity: 45 %"
-    assert ui.indoor_air_qlty.text == "CO2 Normal"
+    assert ui.indoor_air_qlty.text == "Indoor Air Quality Normal"
 
 
 def test_local_sensor_malformed_json_resets_labels_without_raising(monkeypatch):
     ui = make_sensor_ui()
     ui.indoor_temp.setText("stale")
     monkeypatch.setattr(
-        "WeatherUI.requests.get",
+        "Main.requests.get",
         lambda *args, **kwargs: DummyResponse(error=ValueError("invalid JSON")),
     )
     monkeypatch.setattr(Constant, "LOGGING_ON", False)
@@ -326,7 +359,7 @@ def test_local_sensor_malformed_json_resets_labels_without_raising(monkeypatch):
     assert ui.indoor_label_desc.text == "Sensor unavailable:"
     assert ui.indoor_temp.text == "--°F"
     assert ui.indoor_humidity.text == "Humidity: -- %"
-    assert ui.indoor_air_qlty.text == "CO2 unavailable"
+    assert ui.indoor_air_qlty.text == "Gas data unavailable"
 
 
 def test_local_sensor_request_failure_is_recoverable(monkeypatch):
@@ -335,7 +368,7 @@ def test_local_sensor_request_failure_is_recoverable(monkeypatch):
     def fail_request(*args, **kwargs):
         raise requests.ConnectionError("sensor unavailable")
 
-    monkeypatch.setattr("WeatherUI.requests.get", fail_request)
+    monkeypatch.setattr("Main.requests.get", fail_request)
     monkeypatch.setattr(Constant, "LOGGING_ON", False)
 
     ui.update_local_sensor_data()
@@ -343,7 +376,7 @@ def test_local_sensor_request_failure_is_recoverable(monkeypatch):
     assert ui.indoor_label_desc.text == "Sensor unavailable:"
     assert ui.indoor_temp.text == "--°F"
     assert ui.indoor_humidity.text == "Humidity: -- %"
-    assert ui.indoor_air_qlty.text == "CO2 unavailable"
+    assert ui.indoor_air_qlty.text == "Gas data unavailable"
 
 
 def test_local_sensor_http_error_resets_readings(monkeypatch):
@@ -352,7 +385,7 @@ def test_local_sensor_http_error_resets_readings(monkeypatch):
         error=requests.HTTPError("503 Service Unavailable"),
         status_code=503,
     )
-    monkeypatch.setattr("WeatherUI.requests.get", lambda *args, **kwargs: response)
+    monkeypatch.setattr("Main.requests.get", lambda *args, **kwargs: response)
     monkeypatch.setattr(Constant, "LOGGING_ON", False)
 
     ui.update_local_sensor_data()
@@ -360,4 +393,4 @@ def test_local_sensor_http_error_resets_readings(monkeypatch):
     assert ui.indoor_label_desc.text == "Sensor unavailable:"
     assert ui.indoor_temp.text == "--°F"
     assert ui.indoor_humidity.text == "Humidity: -- %"
-    assert ui.indoor_air_qlty.text == "CO2 unavailable"
+    assert ui.indoor_air_qlty.text == "Gas data unavailable"

@@ -141,8 +141,8 @@ The local sensor request uses `http://<PICO_IP>:80/data`.
 | Endpoint | Response |
 | --- | --- |
 | `/temp` | Temperature in Fahrenheit and relative humidity |
-| `/data` | Temperature, humidity, CO2 estimate, and smoke estimate |
-| `/gas` | CO2 estimate only |
+| `/data` | Temperature, humidity, and CO2, alcohol, ammonia, smoke, and CO estimates |
+| `/gas` | CO2, alcohol, ammonia, smoke, and CO estimates |
 | `/warm` | Whether the MQ135 warm-up period has completed |
 
 Example response:
@@ -152,13 +152,21 @@ Example response:
   "Temp": 72.5,
   "Humidity": 45,
   "co2_ppm": 420.25,
-  "smoke_ppm": 18.75
+  "alcohol_ppm": 12.5,
+  "ammonia_ppm": 8.5,
+  "smoke_ppm": 18.75,
+  "co_ppm": 3.2
 }
 ```
 
 The MQ135 sensor reports estimated values from the constants and calibration
 settings in [Constant.py](src/pico_w/Constant.py) and [Gas.py](src/pico_w/Gas.py).
 The default warm-up period is 60 seconds.
+
+The dashboard classifies the CO2 estimate as Normal at 1000 ppm or less,
+High from 1001 to 2000 ppm, and Elevated above 2000 ppm. Smoke estimates are
+not classified by fixed thresholds because MQ135 smoke readings require
+sensor-specific calibration.
 
 ## Configuration
 

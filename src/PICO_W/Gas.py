@@ -7,7 +7,8 @@ import collections
 class Gas:
     WARM_UP_PERIOD = 60  #in seconds
     RLOAD = 10.0 
-    RZERO_CALIBRATED = 70
+    RZERO_CALIBRATED = 17.8
+
         
     def __init__(self,pin, callibration_mode = False, logger_on=False):
         self._logger_on = logger_on
@@ -29,9 +30,7 @@ class Gas:
         self._timer = _thread.start_new_thread(self._warmed_callback,())
             
     def get_voltage(self, raw_adc_value):
-        if self._callibration_mode:
-            return raw_adc_value * (3.3/ 65535.0)
-        return raw_adc_value * (5/ 65535.0)
+        return raw_adc_value * (3.3 / 65535.0)
 
     def get_rs_resistance(self, voltage):
         """Calculate the sensor resistance (Rs) from the voltage using the voltage divider formula.

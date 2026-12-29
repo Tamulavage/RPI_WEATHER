@@ -354,7 +354,7 @@ class WeatherUI(QWidget):
             local_temp_response = requests.get(PICO_URL, timeout=Constant.REQUEST_TIMEOUT_SECONDS)
             local_temp_response.raise_for_status()
             local_temp_json = local_temp_response.json()
-            temperature, humidity, co2_ppm = self._parse_local_sensor_payload(local_temp_json)
+            temperature, humidity, gas_readings = self._parse_local_sensor_payload(local_temp_json)
         except (requests.RequestException, ValueError, TypeError) as exc:
             if Constant.LOGGING_ON:             
                 if Constant.FILE_LOGGING_ON:
@@ -364,7 +364,7 @@ class WeatherUI(QWidget):
             self.indoor_label_desc.setText("Sensor unavailable:")
             self.indoor_temp.setText("--°F")
             self.indoor_humidity.setText("Humidity: -- %")
-            self.indoor_air_qlty.setText("CO2 unavailable")
+            self.indoor_air_qlty.setText("Gas data unavailable")
             self.indoor_air_qlty.setStyleSheet(Constant.LIGHT_BLUE)
             return
 
@@ -373,11 +373,11 @@ class WeatherUI(QWidget):
         self.indoor_humidity.setText(
             f"Humidity: {humidity:g} %" if humidity is not None else "Humidity: -- %"
         )
-        if co2_ppm is None:
-            self.indoor_air_qlty.setText("CO2 unavailable")
+        if not gas_readings:
+            self.indoor_air_qlty.setText("Gas data unavailable")
             self.indoor_air_qlty.setStyleSheet(Constant.LIGHT_BLUE)
         else:
-            self.determine_air_qty(co2_ppm, "CO2", 850, 1800)
+            self.determine_air_quality(gas_readings)
 
     def _parse_local_sensor_payload(self, payload):
         if not isinstance(payload, dict):
@@ -397,10 +397,19 @@ class WeatherUI(QWidget):
         humidity = self._sensor_number(payload.get("Humidity"))
         if humidity is not None and not 0 <= humidity <= 100:
             humidity = None
-        co2_ppm = self._sensor_number(payload.get("co2_ppm"))
-        if co2_ppm is not None and co2_ppm < 0:
-            co2_ppm = None
-        return temperature, humidity, co2_ppm
+        gas_fields = (
+            "co2_ppm",
+            "alcohol_ppm",
+            "ammonia_ppm",
+            "smoke_ppm",
+            "co_ppm",
+        )
+        gas_readings = {}
+        for field in gas_fields:
+            value = self._sensor_number(payload.get(field))
+            if value is not None and value >= 0:
+                gas_readings[field] = value
+        return temperature, humidity, gas_readings
 
     @staticmethod
     def _sensor_number(value):
@@ -421,6 +430,52 @@ class WeatherUI(QWidget):
             self.indoor_air_qlty.setStyleSheet(Constant.YELLOW)
         else:
             self.indoor_air_qlty.setText(gas + " Normal")
+            self.indoor_air_qlty.setStyleSheet(Constant.LIGHT_BLUE)
+
+    def determine_air_quality(self, gas_readings):
+        thresholds = {
+            "co2_ppm": ("CO2", Constant.CO2_NORMAL_MAX_PPM, Constant.CO2_HIGH_MAX_PPM),
+            "alcohol_ppm": (
+                "Alcohol",
+                Constant.ALCOHOL_NORMAL_MAX_PPM,
+                Constant.ALCOHOL_HIGH_MAX_PPM,
+            ),
+            "ammonia_ppm": (
+                "Ammonia",
+                Constant.AMMONIA_NORMAL_MAX_PPM,
+                Constant.AMMONIA_HIGH_MAX_PPM,
+            ),
+            "smoke_ppm": (
+                "Smoke",
+                Constant.SMOKE_NORMAL_MAX_PPM,
+                Constant.SMOKE_HIGH_MAX_PPM,
+            ),
+            "co_ppm": ("CO", Constant.CO_NORMAL_MAX_PPM, Constant.CO_HIGH_MAX_PPM),
+        }
+
+        elevated = []
+        high = []
+        for field, ppm in gas_readings.items():
+            if field not in thresholds:
+                continue
+            name, normal, elevated_threshold = thresholds[field]
+            if ppm > elevated_threshold:
+                elevated.append(name)
+            elif ppm > normal:
+                high.append(name)
+
+        if elevated:
+            labels = [f"{name} ELEVATED" for name in elevated]
+            labels.extend(f"{name} HIGH" for name in high)
+            self.indoor_air_qlty.setText(", ".join(labels))
+            self.indoor_air_qlty.setStyleSheet(Constant.VIVID_RED)
+        elif high:
+            self.indoor_air_qlty.setText(
+                ", ".join(f"{name} HIGH" for name in high)
+            )
+            self.indoor_air_qlty.setStyleSheet(Constant.YELLOW)
+        else:
+            self.indoor_air_qlty.setText("Air Quality Normal")
             self.indoor_air_qlty.setStyleSheet(Constant.LIGHT_BLUE)
             
     def update_dto(self, period_dto, period, forecast_json):
